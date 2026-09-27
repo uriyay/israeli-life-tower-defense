@@ -30,7 +30,7 @@ import kotlin.math.min
 @Composable
 fun GameScreen(engine: GameEngine, @Suppress("UNUSED_PARAMETER") frame: Int) {
     Box(Modifier.fillMaxSize().background(Color(0xFF111827))) {
-        Canvas(Modifier.fillMaxSize().zIndex(0f).padding(top = 48.dp, bottom = 66.dp).pointerInput(Unit) {
+        Canvas(Modifier.fillMaxSize().padding(top = 48.dp, bottom = 66.dp).zIndex(0f).pointerInput(Unit) {
             detectTapGestures { offset ->
                 engine.placeOrUpgrade(Point(offset.x / size.width, offset.y / size.height))
             }
