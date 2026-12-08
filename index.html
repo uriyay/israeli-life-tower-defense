@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tower Defense Against Life</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #111827; color: white; user-select: none; }
+        canvas { touch-action: none; }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col justify-between bg-gray-900 box-border">
+    <!-- Top Header Bar -->
+    <div class="flex justify-between items-center px-4 py-3 bg-gray-800/80 border-b border-gray-700 z-10 shadow-md shrink-0">
+        <h1 class="text-base sm:text-lg font-bold tracking-wider text-white">TOWER DEFENSE AGAINST LIFE</h1>
+        <div id="status-bar" class="text-sm sm:text-base font-semibold text-amber-300 space-x-3 sm:space-x-4">
+            <span id="wave-display">WAVE 0</span>
+            <span id="money-display">💰 180</span>
+            <span id="lives-display">❤️ 10</span>
+        </div>
+    </div>
+
+    <!-- Main Game Canvas Container -->
+    <div class="relative flex-1 w-full min-h-0 overflow-hidden">
+        <canvas id="gameCanvas" class="absolute inset-0 w-full h-full cursor-pointer"></canvas>
+        <div id="message-display" class="absolute bottom-4 left-4 text-slate-300 text-xs sm:text-sm font-medium bg-gray-900/80 px-3 py-1.5 rounded backdrop-blur border border-gray-700">
+            Build towers, then start wave 1
+        </div>
+    </div>
+
+    <!-- Bottom Control Bar -->
+    <div class="flex items-center gap-2 px-4 py-3 bg-gray-800/90 border-t border-gray-700 z-10 shadow-lg shrink-0">
+        <div id="tower-buttons" class="flex flex-1 gap-2"></div>
+        <button id="wave-btn" class="px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer">
+            START WAVE
+        </button>
+    </div>
+
+    <script>
+        const EnemyTypes = {
+            MISSILE: { key: "MISSILE", icon: "🚀", maxHealth: 40, speed: 0.18, reward: 14 },
+            TANTRUM: { key: "TANTRUM", icon: "😡", maxHealth: 60, speed: 0.15, reward: 16 },
+            WORK: { key: "WORK", icon: "💼", maxHealth: 90, speed: 0.09, reward: 12 },
+            CLEANING: { key: "CLEANING", icon: "🧹", maxHealth: 160, speed: 0.06, reward: 22 }
+        };
+
+        const TowerTypes = {
+            COFFEE: { key: "COFFEE", icon: "☕", name: "Coffee", cost: 45, range: 0.19, damage: 12, cooldown: 0.42 },
+            MILKSHAKE: { key: "MILKSHAKE", icon: "🧋", name: "Milkshake", cost: 100, range: 0.22, damage: 50, cooldown: 1.4 },
+            PRODUCTIVITY: { key: "PRODUCTIVITY", icon: "📅", name: "Planner", cost: 75, range: 0.28, damage: 25, cooldown: 0.75 }
+        };
+
+        class GameEngine {
+            constructor() {
+                this.enemies = [];
+                this.towers = [];
+                this.projectiles = [];
+                this.floatingTexts = [];
+
+                this.money = 180;
+                this.lives = 10;
+                this.wave = 0;
+                this.waveRunning = false;
+                this.waveToSpawn = 0;
+                this.selectedType = TowerTypes.COFFEE;
+                this.selectedTowerId = null;
+                this.gameOver = false;
+                this.message = "Build towers, then start wave 1";
+
+                this.nextId = 1;
+                this.spawnTimer = 0;
+
+                this.path = [
+                    { x: -0.05, y: 0.32 },
+                    { x: 0.20, y: 0.32 },
+                    { x: 0.20, y: 0.68 },
+                    { x: 0.50, y: 0.68 },
+                    { x: 0.50, y: 0.28 },
+                    { x: 0.78, y: 0.28 },
+                    { x: 1.05, y: 0.55 }
+                ];
+
+                this.buildSpotList = [
+                    { x: 0.10, y: 0.15 },
+                    { x: 0.10, y: 0.84 },
+                    { x: 0.33, y: 0.84 },
+                    { x: 0.34, y: 0.48 },
+                    { x: 0.63, y: 0.47 },
+                    { x: 0.67, y: 0.14 },
+                    { x: 0.87, y: 0.78 }
+                ];
+            }
+
+            pathPoint(progress) {
+                const p = Math.max(0, Math.min(1, progress)) * (this.path.length - 1);
+                const index = Math.min(Math.floor(p), this.path.length - 2);
+                const local = p - index;
+                const a = this.path[index];
+                const b = this.path[index + 1];
+                return {
+                    x: a.x + (b.x - a.x) * local,
+                    y: a.y + (b.y - a.y) * local
+                };
+            }
+
+            getBuildSpots() {
+                return this.buildSpotList;
+            }
+
+            startWave() {
+                if (this.gameOver || this.waveRunning) return;
+                this.wave++;
+                this.waveToSpawn = 5 + this.wave * 2;
+                this.spawnTimer = 0;
+                this.waveRunning = true;
+                this.message = `Wave ${this.wave}: life's challenges incoming!`;
+            }
+
+            placeOrUpgrade(point) {
+                if (this.gameOver) return;
+
+                let existing = null;
+                let minDist = Infinity;
+                for (const t of this.towers) {
+                    const d = this.distance(t.position, point);
+                    if (d < minDist) {
+                        minDist = d;
+                        existing = t;
+                    }
+                }
+
+                if (existing && minDist < 0.07) {
+                    this.selectedTowerId = existing.id;
+                    const upgradeCost = 35 + (existing.level - 1) * 30;
+                    if (this.money >= upgradeCost && existing.level < 5) {
+                        this.money -= upgradeCost;
+                        existing.level++;
+                        this.floatingTexts.push({ id: this.nextId++, position: existing.position, text: "UPGRADED!", age: 0 });
+                        this.message = `${existing.type.name} upgraded to level ${existing.level}`;
+                    } else if (existing.level >= 5) {
+                        this.message = "That tower is maxed";
+                    } else {
+                        this.message = `Need ${upgradeCost} coins to upgrade`;
+                    }
+                    return;
+                }
+
+                let spot = null;
+                let minSpotDist = Infinity;
+                for (const s of this.buildSpotList) {
+                    const d = this.distance(s, point);
+                    if (d < minSpotDist) {
+                        minSpotDist = d;
+                        spot = s;
+                    }
+                }
+
+                if (!spot || minSpotDist > 0.075) return;
+                if (this.towers.some(t => this.distance(t.position, spot) < 0.08)) return;
+
+                const cfg = this.selectedType;
+                if (this.money < cfg.cost) {
+                    this.message = `Need ${cfg.cost} coins for ${cfg.name}`;
+                    return;
+                }
+
+                this.money -= cfg.cost;
+                this.towers.push({
+                    id: this.nextId++,
+                    type: cfg,
+                    position: spot,
+                    level: 1,
+                    cooldown: 0,
+                    attackFlash: 0
+                });
+                this.selectedTowerId = this.towers[this.towers.length - 1].id;
+                this.message = `${cfg.icon} ${cfg.name} tower placed`;
+            }
+
+            update(dt) {
+                if (this.gameOver) return;
+                this.updateEffects(dt);
+                if (this.waveRunning) this.updateSpawning(dt);
+                this.updateEnemies(dt);
+                this.updateTowers(dt);
+                this.updateProjectiles(dt);
+
+                if (this.waveRunning && this.waveToSpawn === 0 && this.enemies.length === 0 && this.projectiles.length === 0) {
+                    this.waveRunning = false;
+                    const bonus = 30 + this.wave * 5;
+                    this.money += bonus;
+                    this.message = `Wave cleared! Bonus +${bonus}`;
+                }
+            }
+
+            updateSpawning(dt) {
+                this.spawnTimer -= dt;
+                if (this.waveToSpawn > 0 && this.spawnTimer <= 0) {
+                    const roll = Math.random();
+                    let type = EnemyTypes.WORK;
+                    if (this.wave >= 2 && roll < 0.25) type = EnemyTypes.MISSILE;
+                    else if (this.wave >= 2 && roll < 0.50) type = EnemyTypes.TANTRUM;
+                    else if (this.wave >= 3 && roll < 0.70) type = EnemyTypes.CLEANING;
+
+                    this.enemies.push({
+                        id: this.nextId++,
+                        type,
+                        pathProgress: 0,
+                        health: type.maxHealth,
+                        hitFlash: 0,
+                        burstTimer: 0
+                    });
+                    this.waveToSpawn--;
+                    this.spawnTimer = Math.max(0.28, 0.65 - this.wave * 0.025);
+                }
+            }
+
+            updateEnemies(dt) {
+                const reached = [];
+                for (const enemy of this.enemies) {
+                    const cfg = enemy.type;
+                    let burst = 1;
+                    if (cfg.key === "TANTRUM") {
+                        enemy.burstTimer -= dt;
+                        if (enemy.burstTimer <= 0) enemy.burstTimer = 1.5;
+                        burst = enemy.burstTimer < 0.4 ? 1.8 : 0.8;
+                    }
+                    enemy.pathProgress += cfg.speed * burst * dt;
+                    enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+
+                    if (enemy.pathProgress >= 1) {
+                        reached.push(enemy);
+                    }
+                }
+
+                for (const r of reached) {
+                    this.lives--;
+                    this.floatingTexts.push({ id: this.nextId++, position: { x: 0.9, y: 0.16 }, text: "-1 LIFE", age: 0 });
+                }
+                this.enemies = this.enemies.filter(e => e.pathProgress < 1);
+
+                if (this.lives <= 0) {
+                    this.lives = 0;
+                    this.gameOver = true;
+                    this.waveRunning = false;
+                    this.message = "Life overwhelmed. Tap restart.";
+                }
+            }
+
+            updateTowers(dt) {
+                for (const tower of this.towers) {
+                    tower.cooldown -= dt;
+                    tower.attackFlash = Math.max(0, tower.attackFlash - dt);
+                    if (tower.cooldown > 0) continue;
+
+                    const tCfg = tower.type;
+                    const effRange = tCfg.range + (tower.level - 1) * 0.018;
+
+                    let bestEnemy = null;
+                    let maxProgress = -1;
+                    for (const enemy of this.enemies) {
+                        const pos = this.pathPoint(enemy.pathProgress);
+                        const d = this.distance(tower.position, pos);
+                        if (d <= effRange && enemy.pathProgress > maxProgress) {
+                            maxProgress = enemy.pathProgress;
+                            bestEnemy = enemy;
+                        }
+                    }
+
+                    if (bestEnemy) {
+                        tower.cooldown = Math.max(0.2, tCfg.cooldown * (1 - (tower.level - 1) * 0.08));
+                        tower.attackFlash = 0.12;
+                        const effDamage = tCfg.damage * (1 + (tower.level - 1) * 0.55);
+                        this.projectiles.push({
+                            id: this.nextId++,
+                            from: tower.position,
+                            targetId: bestEnemy.id,
+                            progress: 0,
+                            damage: effDamage,
+                            area: tCfg.key === "MILKSHAKE" ? 0.085 : 0
+                        });
+                    }
+                }
+            }
+
+            updateProjectiles(dt) {
+                const done = [];
+                for (const proj of this.projectiles) {
+                    proj.progress += dt * 4.5;
+                    if (proj.progress >= 1) {
+                        const target = this.enemies.find(e => e.id === proj.targetId);
+                        if (target) {
+                            const impact = this.pathPoint(target.pathProgress);
+                            for (const enemy of this.enemies) {
+                                const ePos = this.pathPoint(enemy.pathProgress);
+                                if (proj.area > 0 && this.distance(ePos, impact) <= proj.area) {
+                                    enemy.health -= proj.damage;
+                                    enemy.hitFlash = 0.14;
+                                }
+                            }
+                            if (proj.area === 0) {
+                                target.health -= proj.damage;
+                                target.hitFlash = 0.14;
+                            }
+                        }
+                        done.push(proj);
+                    }
+                }
+                this.projectiles = this.projectiles.filter(p => !done.includes(p));
+
+                const defeated = this.enemies.filter(e => e.health <= 0);
+                for (const d of defeated) {
+                    const reward = d.type.reward;
+                    this.money += reward;
+                    this.floatingTexts.push({
+                        id: this.nextId++,
+                        position: this.pathPoint(d.pathProgress),
+                        text: `+${reward}`,
+                        age: 0
+                    });
+                }
+                this.enemies = this.enemies.filter(e => e.health > 0);
+            }
+
+            updateEffects(dt) {
+                for (const ft of this.floatingTexts) {
+                    ft.age += dt;
+                }
+                this.floatingTexts = this.floatingTexts.filter(ft => ft.age <= 0.8);
+            }
+
+            reset() {
+                this.enemies = [];
+                this.towers = [];
+                this.projectiles = [];
+                this.floatingTexts = [];
+                this.money = 180;
+                this.lives = 10;
+                this.wave = 0;
+                this.waveToSpawn = 0;
+                this.spawnTimer = 0;
+                this.waveRunning = false;
+                this.gameOver = false;
+                this.selectedTowerId = null;
+                this.message = "Build towers, then start wave 1";
+            }
+
+            distance(a, b) {
+                return Math.hypot(a.x - b.x, a.y - b.y);
+            }
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const engine = new GameEngine();
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        canvas.addEventListener('pointerdown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / canvas.width;
+            const y = (e.clientY - rect.top) / canvas.height;
+            engine.placeOrUpgrade({ x, y });
+        });
+
+        const waveDisplay = document.getElementById('wave-display');
+        const moneyDisplay = document.getElementById('money-display');
+        const livesDisplay = document.getElementById('lives-display');
+        const messageDisplay = document.getElementById('message-display');
+        const waveBtn = document.getElementById('wave-btn');
+        const towerButtonsContainer = document.getElementById('tower-buttons');
+
+        function updateUI() {
+            waveDisplay.textContent = `WAVE ${engine.wave}`;
+            moneyDisplay.textContent = `💰 ${engine.money}`;
+            livesDisplay.textContent = `❤️ ${engine.lives}`;
+            messageDisplay.textContent = engine.message;
+
+            if (engine.gameOver) {
+                waveBtn.textContent = "RESTART";
+                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-red-600 hover:bg-red-500 transition shadow cursor-pointer";
+            } else if (engine.waveRunning) {
+                waveBtn.textContent = "WAVE RUNNING";
+                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-green-700 opacity-80 cursor-not-allowed transition shadow";
+            } else {
+                waveBtn.textContent = "START WAVE";
+                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer";
+            }
+
+            towerButtonsContainer.innerHTML = "";
+            Object.values(TowerTypes).forEach((type) => {
+                const isSelected = engine.selectedType.key === type.key;
+                const btn = document.createElement('button');
+                btn.className = `flex-1 py-2 px-2 rounded-lg font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition cursor-pointer ${
+                    isSelected ? 'bg-blue-600 text-white shadow-lg ring-2 ring-blue-400' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`;
+                btn.innerHTML = `<span>${type.icon}</span> <span>${type.name} (${type.cost})</span>`;
+                btn.onclick = () => {
+                    engine.selectedType = type;
+                    updateUI();
+                };
+                towerButtonsContainer.appendChild(btn);
+            });
+        }
+
+        waveBtn.onclick = () => {
+            if (engine.gameOver) {
+                engine.reset();
+            } else {
+                engine.startWave();
+            }
+            updateUI();
+        };
+
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            engine.update(dt);
+            renderGame();
+            updateUI();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function renderGame() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const unit = Math.min(w, h);
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = "#111827";
+            ctx.fillRect(0, 0, w, h);
+
+            const px = (p) => ({ x: p.x * w, y: p.y * h });
+
+            const pathPoints = [];
+            for (let i = 0; i <= 100; i++) {
+                pathPoints.push(engine.pathPoint(i / 100));
+            }
+
+            for (let i = 0; i < pathPoints.length - 1; i++) {
+                const a = px(pathPoints[i]);
+                const b = px(pathPoints[i + 1]);
+
+                ctx.lineWidth = unit * 0.105;
+                ctx.strokeStyle = "#34445C";
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+                ctx.lineWidth = unit * 0.078;
+                ctx.strokeStyle = "#8B7355";
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+                ctx.lineWidth = unit * 0.006;
+                ctx.strokeStyle = "#D3B47A";
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            }
+
+            engine.getBuildSpots().forEach(spot => {
+                const center = px(spot);
+                ctx.fillStyle = "rgba(59, 130, 246, 0.33)";
+                ctx.beginPath(); ctx.arc(center.x, center.y, unit * 0.047, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = "#64748B";
+                ctx.lineWidth = unit * 0.004;
+                ctx.beginPath(); ctx.arc(center.x, center.y, unit * 0.047, 0, Math.PI * 2); ctx.stroke();
+            });
+
+            engine.towers.forEach(tower => {
+                const center = px(tower.position);
+                const tCfg = tower.type;
+                const effRange = tCfg.range + (tower.level - 1) * 0.018;
+
+                if (engine.selectedTowerId === tower.id) {
+                    ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
+                    ctx.beginPath(); ctx.arc(center.x, center.y, effRange * unit, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+                    ctx.lineWidth = unit * 0.003;
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = tower.attackFlash > 0 ? "#FFF59D" : "#1E293B";
+                ctx.beginPath(); ctx.arc(center.x, center.y, unit * 0.039, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = "#60A5FA";
+                ctx.lineWidth = unit * 0.005;
+                ctx.stroke();
+
+                ctx.font = `${unit * 0.046}px sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(tCfg.icon, center.x, center.y);
+
+                ctx.fillStyle = "white";
+                ctx.font = `bold ${unit * 0.025}px sans-serif`;
+                ctx.fillText(`L${tower.level}`, center.x + unit * 0.025, center.y - unit * 0.025);
+            });
+
+            engine.enemies.forEach(enemy => {
+                const ePos = engine.pathPoint(enemy.pathProgress);
+                const center = px(ePos);
+                const cfg = enemy.type;
+
+                ctx.fillStyle = enemy.hitFlash > 0 ? "white" : "#7F1D1D";
+                ctx.beginPath(); ctx.arc(center.x, center.y, unit * 0.035, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = "#F87171";
+                ctx.lineWidth = unit * 0.004;
+                ctx.stroke();
+
+                ctx.font = `${unit * 0.043}px sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(cfg.icon, center.x, center.y);
+
+                const barW = unit * 0.056;
+                const barH = unit * 0.008;
+                const barX = center.x - barW / 2;
+                const barY = center.y - unit * 0.060;
+
+                ctx.fillStyle = "#1F2937";
+                ctx.fillRect(barX, barY, barW, barH);
+                ctx.fillStyle = "#4ADE80";
+                const hpRatio = Math.max(0, Math.min(1, enemy.health / cfg.maxHealth));
+                ctx.fillRect(barX, barY, barW * hpRatio, barH);
+            });
+
+            engine.projectiles.forEach(proj => {
+                const target = engine.enemies.find(e => e.id === proj.targetId);
+                if (!target) return;
+                const a = px(proj.from);
+                const b = px(engine.pathPoint(target.pathProgress));
+                const curX = a.x + (b.x - a.x) * proj.progress;
+                const curY = a.y + (b.y - a.y) * proj.progress;
+
+                ctx.fillStyle = "#FFD166";
+                ctx.beginPath(); ctx.arc(curX, curY, unit * 0.010, 0, Math.PI * 2); ctx.fill();
+            });
+
+            engine.floatingTexts.forEach(ft => {
+                const p = px(ft.position);
+                const yOffset = ft.age * unit * 0.12;
+                ctx.fillStyle = "white";
+                ctx.font = `bold ${unit * 0.035}px sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(ft.text, p.x, p.y - yOffset);
+            });
+
+            if (engine.gameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(0, 0, w, h);
+                ctx.fillStyle = "white";
+                ctx.font = `bold ${unit * 0.08}px sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("LIFE OVERLOAD", w / 2, h / 2);
+            }
+        }
+
+        requestAnimationFrame(gameLoop);
+        updateUI();
+    </script>
+</body>
+</html>
