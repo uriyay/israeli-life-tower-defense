@@ -10,9 +10,9 @@
         canvas { touch-action: none; }
     </style>
 </head>
-<body class="h-screen w-screen overflow-hidden flex flex-col justify-between bg-gray-900">
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col justify-between bg-gray-900 box-border">
     <!-- Top Header Bar -->
-    <div class="flex justify-between items-center px-4 py-3 bg-gray-800/80 border-b border-gray-700 z-10 shadow-md">
+    <div class="flex justify-between items-center px-4 py-3 bg-gray-800/80 border-b border-gray-700 z-10 shadow-md shrink-0">
         <h1 class="text-base sm:text-lg font-bold tracking-wider text-white">TOWER DEFENSE AGAINST LIFE</h1>
         <div id="status-bar" class="text-sm sm:text-base font-semibold text-amber-300 space-x-3 sm:space-x-4">
             <span id="wave-display">WAVE 0</span>
@@ -22,7 +22,7 @@
     </div>
 
     <!-- Main Game Canvas Container -->
-    <div class="relative flex-1 w-full h-full overflow-hidden">
+    <div class="relative flex-1 w-full min-h-0 overflow-hidden">
         <canvas id="gameCanvas" class="absolute inset-0 w-full h-full cursor-pointer"></canvas>
         <div id="message-display" class="absolute bottom-4 left-4 text-slate-300 text-xs sm:text-sm font-medium bg-gray-900/80 px-3 py-1.5 rounded backdrop-blur border border-gray-700">
             Build towers, then start wave 1
@@ -30,7 +30,7 @@
     </div>
 
     <!-- Bottom Control Bar -->
-    <div class="flex items-center gap-2 px-4 py-3 bg-gray-800/90 border-t border-gray-700 z-10 shadow-lg">
+    <div class="flex items-center gap-2 px-4 py-3 bg-gray-800/90 border-t border-gray-700 z-10 shadow-lg shrink-0">
         <div id="tower-buttons" class="flex flex-1 gap-2"></div>
         <button id="wave-btn" class="px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer">
             START WAVE
