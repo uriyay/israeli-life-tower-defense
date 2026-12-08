@@ -1,5 +1,6 @@
 package com.example.helloworld
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,11 +31,21 @@ import kotlin.math.min
 @Composable
 fun GameScreen(engine: GameEngine, @Suppress("UNUSED_PARAMETER") frame: Int) {
     Box(Modifier.fillMaxSize().background(Color(0xFF111827))) {
-        Canvas(Modifier.fillMaxSize().zIndex(0f).padding(top = 48.dp, bottom = 66.dp).pointerInput(Unit) {
-            detectTapGestures { offset ->
-                engine.placeOrUpgrade(Point(offset.x / size.width, offset.y / size.height))
-            }
-        }) { drawGame(engine) }
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .zIndex(0f)
+                .padding(top = 48.dp, bottom = 66.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        Log.d("TowerDefense", "MAP TAP: x=${offset.x}, y=${offset.y}, size=${size.width}x${size.height}")
+                        engine.placeOrUpgrade(Point(offset.x / size.width, offset.y / size.height))
+                    }
+                }
+        ) {
+
+            drawGame(engine)
+        }
         Row(Modifier.fillMaxWidth().zIndex(2f).padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("TOWER DEFENSE AGAINST LIFE", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -43,12 +54,12 @@ fun GameScreen(engine: GameEngine, @Suppress("UNUSED_PARAMETER") frame: Int) {
         Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).zIndex(2f).padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TowerType.values().forEach { type ->
-                Button(onClick = { engine.selectedType = type }, modifier = Modifier.weight(1f),
+                Button(onClick = { Log.d("TowerDefense", "TOWER BUTTON CLICK: ${type.name}") ; engine.selectedType = type }, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = if (engine.selectedType == type) Color(0xFF2563EB) else Color(0xFF263449))) {
                     Text("${type.icon} ${type.cost}", fontSize = 15.sp)
                 }
             }
-            Button(onClick = { if (engine.gameOver) engine.reset() else engine.startWave() }, modifier = Modifier.weight(1.25f),
+            Button(onClick = { Log.d("TowerDefense", "START/RESTART BUTTON CLICK") ; if (engine.gameOver) engine.reset() else engine.startWave() }, modifier = Modifier.weight(1.25f),
                 colors = ButtonDefaults.buttonColors(containerColor = if (engine.gameOver) Color(0xFFDC2626) else Color(0xFF16A34A))) {
                 Text(if (engine.gameOver) "RESTART" else if (engine.waveRunning) "WAVE RUNNING" else "START WAVE", fontSize = 14.sp)
             }
