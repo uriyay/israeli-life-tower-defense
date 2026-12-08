@@ -8,13 +8,15 @@
     <style>
         body { background-color: #111827; color: white; user-select: none; }
         canvas { touch-action: none; }
+        #tower-dropdown::-webkit-scrollbar { width: 4px; }
+        #tower-dropdown::-webkit-scrollbar-thumb { background: #4B5563; border-radius: 2px; }
     </style>
 </head>
 <body class="h-[100dvh] w-screen overflow-hidden flex flex-col justify-between bg-gray-900 box-border">
     <!-- Top Header Bar -->
     <div class="flex justify-between items-center px-4 py-3 bg-gray-800/80 border-b border-gray-700 z-10 shadow-md shrink-0">
-        <h1 class="text-base sm:text-lg font-bold tracking-wider text-white">TOWER DEFENSE AGAINST LIFE</h1>
-        <div id="status-bar" class="text-sm sm:text-base font-semibold text-amber-300 space-x-3 sm:space-x-4">
+        <h1 class="text-sm sm:text-lg font-bold tracking-wider text-white">TOWER DEFENSE AGAINST LIFE</h1>
+        <div id="status-bar" class="text-xs sm:text-base font-semibold text-amber-300 space-x-2 sm:space-x-4">
             <span id="wave-display">WAVE 0</span>
             <span id="money-display">💰 180</span>
             <span id="lives-display">❤️ 10</span>
@@ -24,15 +26,25 @@
     <!-- Main Game Canvas Container -->
     <div class="relative flex-1 w-full min-h-0 overflow-hidden">
         <canvas id="gameCanvas" class="absolute inset-0 w-full h-full cursor-pointer"></canvas>
-        <div id="message-display" class="absolute bottom-4 left-4 text-slate-300 text-xs sm:text-sm font-medium bg-gray-900/80 px-3 py-1.5 rounded backdrop-blur border border-gray-700">
+        <div id="message-display" class="absolute bottom-3 left-3 text-slate-300 text-xs sm:text-sm font-medium bg-gray-900/80 px-3 py-1.5 rounded backdrop-blur border border-gray-700">
             Build towers, then start wave 1
         </div>
     </div>
 
-    <!-- Bottom Control Bar -->
-    <div class="flex items-center gap-2 px-4 py-3 bg-gray-800/90 border-t border-gray-700 z-10 shadow-lg shrink-0">
-        <div id="tower-buttons" class="flex flex-1 gap-2"></div>
-        <button id="wave-btn" class="px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer">
+    <!-- Bottom Control Bar with Drop-up Tower Menu -->
+    <div class="flex items-center justify-between px-3 py-2.5 bg-gray-800/90 border-t border-gray-700 z-10 shadow-lg shrink-0">
+        <div class="relative">
+            <button id="tower-dropdown-btn" class="px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-2 transition shadow cursor-pointer">
+                <span id="selected-tower-icon">☕</span>
+                <span id="selected-tower-label">Coffee (45)</span>
+                <span class="text-xs">▲</span>
+            </button>
+            <div id="tower-dropdown" class="absolute bottom-full left-0 mb-2 w-56 bg-gray-800 border border-gray-700 rounded-lg shadow-2xl p-1.5 hidden flex flex-col gap-1 z-50 max-h-64 overflow-y-auto">
+                <!-- Tower items inserted here -->
+            </div>
+        </div>
+
+        <button id="wave-btn" class="px-5 py-2 rounded-lg font-bold text-xs sm:text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer shrink-0">
             START WAVE
         </button>
     </div>
@@ -42,13 +54,24 @@
             MISSILE: { key: "MISSILE", icon: "🚀", maxHealth: 40, speed: 0.18, reward: 14 },
             TANTRUM: { key: "TANTRUM", icon: "😡", maxHealth: 60, speed: 0.15, reward: 16 },
             WORK: { key: "WORK", icon: "💼", maxHealth: 90, speed: 0.09, reward: 12 },
-            CLEANING: { key: "CLEANING", icon: "🧹", maxHealth: 160, speed: 0.06, reward: 22 }
+            CLEANING: { key: "CLEANING", icon: "🧹", maxHealth: 160, speed: 0.06, reward: 22 },
+            BUREAUCRACY: { key: "BUREAUCRACY", icon: "📄", maxHealth: 180, speed: 0.055, reward: 25 },
+            MILUIM: { key: "MILUIM", icon: "🪖", maxHealth: 220, speed: 0.07, reward: 28 },
+            TRAFFIC_JAM: { key: "TRAFFIC_JAM", icon: "🚗", maxHealth: 200, speed: 0.045, reward: 24 },
+            COST_OF_LIVING: { key: "COST_OF_LIVING", icon: "🛒", maxHealth: 130, speed: 0.075, reward: 30 },
+            KINDERGARTEN: { key: "KINDERGARTEN", icon: "🏫", maxHealth: 170, speed: 0.05, reward: 25 },
+            KID: { key: "KID", icon: "👶", maxHealth: 25, speed: 0.16, reward: 6 }
         };
 
         const TowerTypes = {
             COFFEE: { key: "COFFEE", icon: "☕", name: "Coffee", cost: 45, range: 0.19, damage: 12, cooldown: 0.42 },
             MILKSHAKE: { key: "MILKSHAKE", icon: "🧋", name: "Milkshake", cost: 100, range: 0.22, damage: 50, cooldown: 1.4 },
-            PRODUCTIVITY: { key: "PRODUCTIVITY", icon: "📅", name: "Planner", cost: 75, range: 0.28, damage: 25, cooldown: 0.75 }
+            PRODUCTIVITY: { key: "PRODUCTIVITY", icon: "📅", name: "Planner", cost: 75, range: 0.28, damage: 25, cooldown: 0.75 },
+            GYMBOREE: { key: "GYMBOREE", icon: "🛝", name: "Gymboree", cost: 90, range: 0.21, damage: 35, cooldown: 1.1 },
+            GRANDMA: { key: "GRANDMA", icon: "👵", name: "Grandma", cost: 65, range: 0.23, damage: 45, cooldown: 0.9 },
+            AI: { key: "AI", icon: "🤖", name: "AI", cost: 120, range: 0.26, damage: 60, cooldown: 1.0 },
+            WOLT: { key: "WOLT", icon: "🍕", name: "Wolt", cost: 85, range: 0.24, damage: 70, cooldown: 1.6 },
+            VACATION: { key: "VACATION", icon: "✈️", name: "Vacation", cost: 130, range: 0.25, damage: 0, cooldown: 5.0 }
         };
 
         class GameEngine {
@@ -111,10 +134,10 @@
             startWave() {
                 if (this.gameOver || this.waveRunning) return;
                 this.wave++;
-                this.waveToSpawn = 5 + this.wave * 2;
+                this.waveToSpawn = 6 + this.wave * 2;
                 this.spawnTimer = 0;
                 this.waveRunning = true;
-                this.message = `Wave ${this.wave}: life's challenges incoming!`;
+                this.message = `Wave ${this.wave}: life challenges incoming!`;
             }
 
             placeOrUpgrade(point) {
@@ -188,7 +211,7 @@
 
                 if (this.waveRunning && this.waveToSpawn === 0 && this.enemies.length === 0 && this.projectiles.length === 0) {
                     this.waveRunning = false;
-                    const bonus = 30 + this.wave * 5;
+                    const bonus = 35 + this.wave * 5;
                     this.money += bonus;
                     this.message = `Wave cleared! Bonus +${bonus}`;
                 }
@@ -199,9 +222,13 @@
                 if (this.waveToSpawn > 0 && this.spawnTimer <= 0) {
                     const roll = Math.random();
                     let type = EnemyTypes.WORK;
-                    if (this.wave >= 2 && roll < 0.25) type = EnemyTypes.MISSILE;
-                    else if (this.wave >= 2 && roll < 0.50) type = EnemyTypes.TANTRUM;
-                    else if (this.wave >= 3 && roll < 0.70) type = EnemyTypes.CLEANING;
+                    if (this.wave >= 4 && roll < 0.12) type = EnemyTypes.KINDERGARTEN;
+                    else if (this.wave >= 3 && roll < 0.25) type = EnemyTypes.COST_OF_LIVING;
+                    else if (this.wave >= 2 && roll < 0.40) type = EnemyTypes.TRAFFIC_JAM;
+                    else if (this.wave >= 2 && roll < 0.55) type = EnemyTypes.MILUIM;
+                    else if (this.wave >= 2 && roll < 0.70) type = EnemyTypes.BUREAUCRACY;
+                    else if (roll < 0.85) type = EnemyTypes.TANTRUM;
+                    else type = EnemyTypes.MISSILE;
 
                     this.enemies.push({
                         id: this.nextId++,
@@ -209,24 +236,71 @@
                         pathProgress: 0,
                         health: type.maxHealth,
                         hitFlash: 0,
-                        burstTimer: 0
+                        burstTimer: 0,
+                        spawnTimer: 2.5,
+                        stolen1: false,
+                        stolen2: false
                     });
                     this.waveToSpawn--;
-                    this.spawnTimer = Math.max(0.28, 0.65 - this.wave * 0.025);
+                    this.spawnTimer = Math.max(0.25, 0.6 - this.wave * 0.022);
                 }
             }
 
             updateEnemies(dt) {
+                const jams = this.enemies.filter(e => e.type.key === "TRAFFIC_JAM");
                 const reached = [];
+
                 for (const enemy of this.enemies) {
                     const cfg = enemy.type;
-                    let burst = 1;
+                    let speedMod = 1.0;
+
                     if (cfg.key === "TANTRUM") {
                         enemy.burstTimer -= dt;
                         if (enemy.burstTimer <= 0) enemy.burstTimer = 1.5;
-                        burst = enemy.burstTimer < 0.4 ? 1.8 : 0.8;
+                        speedMod *= (enemy.burstTimer < 0.4 ? 1.8 : 0.8);
                     }
-                    enemy.pathProgress += cfg.speed * burst * dt;
+
+                    if (cfg.key !== "TRAFFIC_JAM") {
+                        const ePos = this.pathPoint(enemy.pathProgress);
+                        for (const jam of jams) {
+                            const jPos = this.pathPoint(jam.pathProgress);
+                            if (this.distance(ePos, jPos) < 0.09) {
+                                speedMod *= 0.6;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (cfg.key === "COST_OF_LIVING") {
+                        if (!enemy.stolen1 && enemy.pathProgress >= 0.35) {
+                            enemy.stolen1 = true;
+                            this.money = Math.max(0, this.money - 12);
+                            this.floatingTexts.push({ id: this.nextId++, position: this.pathPoint(enemy.pathProgress), text: "-12 🛒", age: 0 });
+                        }
+                        if (!enemy.stolen2 && enemy.pathProgress >= 0.70) {
+                            enemy.stolen2 = true;
+                            this.money = Math.max(0, this.money - 15);
+                            this.floatingTexts.push({ id: this.nextId++, position: this.pathPoint(enemy.pathProgress), text: "-15 🛒", age: 0 });
+                        }
+                    }
+
+                    if (cfg.key === "KINDERGARTEN") {
+                        enemy.spawnTimer -= dt;
+                        if (enemy.spawnTimer <= 0) {
+                            enemy.spawnTimer = 2.8;
+                            this.enemies.push({
+                                id: this.nextId++,
+                                type: EnemyTypes.KID,
+                                pathProgress: Math.max(0, enemy.pathProgress - 0.02),
+                                health: EnemyTypes.KID.maxHealth,
+                                hitFlash: 0,
+                                burstTimer: 0
+                            });
+                            this.floatingTexts.push({ id: this.nextId++, position: this.pathPoint(enemy.pathProgress), text: "👶 SPAWN", age: 0 });
+                        }
+                    }
+
+                    enemy.pathProgress += cfg.speed * speedMod * dt;
                     enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
 
                     if (enemy.pathProgress >= 1) {
@@ -252,33 +326,79 @@
                 for (const tower of this.towers) {
                     tower.cooldown -= dt;
                     tower.attackFlash = Math.max(0, tower.attackFlash - dt);
-                    if (tower.cooldown > 0) continue;
 
                     const tCfg = tower.type;
                     const effRange = tCfg.range + (tower.level - 1) * 0.018;
 
+                    if (tCfg.key === "VACATION") {
+                        if (tower.cooldown <= 0) {
+                            tower.cooldown = 4.5;
+                            tower.attackFlash = 0.3;
+                            for (const e of this.enemies) {
+                                e.pathProgress = Math.max(0, e.pathProgress - 0.04);
+                            }
+                            this.money += 5;
+                            this.floatingTexts.push({ id: this.nextId++, position: tower.position, text: "✈️ VACATION!", age: 0 });
+                        }
+                        continue;
+                    }
+
+                    if (tower.cooldown > 0) continue;
+
                     let bestEnemy = null;
-                    let maxProgress = -1;
-                    for (const enemy of this.enemies) {
-                        const pos = this.pathPoint(enemy.pathProgress);
-                        const d = this.distance(tower.position, pos);
-                        if (d <= effRange && enemy.pathProgress > maxProgress) {
-                            maxProgress = enemy.pathProgress;
-                            bestEnemy = enemy;
+                    if (tCfg.key === "GRANDMA") {
+                        const kids = this.enemies.filter(e => e.type.key === "KID" && this.distance(tower.position, this.pathPoint(e.pathProgress)) <= effRange);
+                        if (kids.length > 0) {
+                            bestEnemy = kids.reduce((max, e) => e.pathProgress > max.pathProgress ? e : max, kids[0]);
+                        }
+                    }
+
+                    if (!bestEnemy && tCfg.key === "AI") {
+                        const bureaucrats = this.enemies.filter(e => e.type.key === "BUREAUCRACY" && this.distance(tower.position, this.pathPoint(e.pathProgress)) <= effRange);
+                        if (bureaucrats.length > 0) {
+                            bestEnemy = bureaucrats.reduce((max, e) => e.pathProgress > max.pathProgress ? e : max, bureaucrats[0]);
+                        }
+                    }
+
+                    if (!bestEnemy) {
+                        let maxProgress = -1;
+                        for (const enemy of this.enemies) {
+                            const pos = this.pathPoint(enemy.pathProgress);
+                            const d = this.distance(tower.position, pos);
+                            if (d <= effRange && enemy.pathProgress > maxProgress) {
+                                maxProgress = enemy.pathProgress;
+                                bestEnemy = enemy;
+                            }
                         }
                     }
 
                     if (bestEnemy) {
                         tower.cooldown = Math.max(0.2, tCfg.cooldown * (1 - (tower.level - 1) * 0.08));
                         tower.attackFlash = 0.12;
-                        const effDamage = tCfg.damage * (1 + (tower.level - 1) * 0.55);
+                        let effDamage = tCfg.damage * (1 + (tower.level - 1) * 0.55);
+
+                        if (tCfg.key === "GRANDMA" && bestEnemy.type.key === "KID") {
+                            bestEnemy.health = 0;
+                            this.money += 8;
+                            this.floatingTexts.push({ id: this.nextId++, position: this.pathPoint(bestEnemy.pathProgress), text: "🍪 +8", age: 0 });
+                            continue;
+                        }
+
+                        if (tCfg.key === "AI" && bestEnemy.type.key === "BUREAUCRACY") {
+                            effDamage *= 3.0;
+                        }
+
+                        let areaSplash = 0;
+                        if (tCfg.key === "MILKSHAKE") areaSplash = 0.085;
+                        if (tCfg.key === "GYMBOREE") areaSplash = 0.095;
+
                         this.projectiles.push({
                             id: this.nextId++,
                             from: tower.position,
                             targetId: bestEnemy.id,
                             progress: 0,
                             damage: effDamage,
-                            area: tCfg.key === "MILKSHAKE" ? 0.085 : 0
+                            area: areaSplash
                         });
                     }
                 }
@@ -287,7 +407,7 @@
             updateProjectiles(dt) {
                 const done = [];
                 for (const proj of this.projectiles) {
-                    proj.progress += dt * 4.5;
+                    proj.progress += dt * 4.8;
                     if (proj.progress >= 1) {
                         const target = this.enemies.find(e => e.id === proj.targetId);
                         if (target) {
@@ -367,6 +487,8 @@
             const x = (e.clientX - rect.left) / canvas.width;
             const y = (e.clientY - rect.top) / canvas.height;
             engine.placeOrUpgrade({ x, y });
+            // Close dropdown if open
+            dropdown.classList.add('hidden');
         });
 
         const waveDisplay = document.getElementById('wave-display');
@@ -374,7 +496,23 @@
         const livesDisplay = document.getElementById('lives-display');
         const messageDisplay = document.getElementById('message-display');
         const waveBtn = document.getElementById('wave-btn');
-        const towerButtonsContainer = document.getElementById('tower-buttons');
+        const dropdownBtn = document.getElementById('tower-dropdown-btn');
+        const dropdown = document.getElementById('tower-dropdown');
+        const selectedIcon = document.getElementById('selected-tower-icon');
+        const selectedLabel = document.getElementById('selected-tower-label');
+
+        dropdownBtn.onclick = (e) => {
+            e.stopPropagation();
+            dropdown.classList.toggle('hidden');
+        };
+
+        document.addEventListener('click', () => {
+            dropdown.classList.add('hidden');
+        });
+
+        dropdown.onclick = (e) => {
+            e.stopPropagation();
+        };
 
         function updateUI() {
             waveDisplay.textContent = `WAVE ${engine.wave}`;
@@ -382,34 +520,39 @@
             livesDisplay.textContent = `❤️ ${engine.lives}`;
             messageDisplay.textContent = engine.message;
 
+            selectedIcon.textContent = engine.selectedType.icon;
+            selectedLabel.textContent = `${engine.selectedType.name} (${engine.selectedType.cost})`;
+
             if (engine.gameOver) {
                 waveBtn.textContent = "RESTART";
-                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-red-600 hover:bg-red-500 transition shadow cursor-pointer";
+                waveBtn.className = "px-5 py-2 rounded-lg font-bold text-xs sm:text-sm bg-red-600 hover:bg-red-500 transition shadow cursor-pointer shrink-0";
             } else if (engine.waveRunning) {
                 waveBtn.textContent = "WAVE RUNNING";
-                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-green-700 opacity-80 cursor-not-allowed transition shadow";
+                waveBtn.className = "px-5 py-2 rounded-lg font-bold text-xs sm:text-sm bg-green-700 opacity-80 cursor-not-allowed transition shadow shrink-0";
             } else {
                 waveBtn.textContent = "START WAVE";
-                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer";
+                waveBtn.className = "px-5 py-2 rounded-lg font-bold text-xs sm:text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer shrink-0";
             }
 
-            towerButtonsContainer.innerHTML = "";
+            dropdown.innerHTML = "";
             Object.values(TowerTypes).forEach((type) => {
                 const isSelected = engine.selectedType.key === type.key;
-                const btn = document.createElement('button');
-                btn.className = `flex-1 py-2 px-2 rounded-lg font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition cursor-pointer ${
-                    isSelected ? 'bg-blue-600 text-white shadow-lg ring-2 ring-blue-400' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                const item = document.createElement('div');
+                item.className = `px-3 py-2 rounded-md font-bold text-xs sm:text-sm flex items-center justify-between cursor-pointer transition ${
+                    isSelected ? 'bg-blue-600 text-white' : 'text-slate-200 hover:bg-slate-700'
                 }`;
-                btn.innerHTML = `<span>${type.icon}</span> <span>${type.name} (${type.cost})</span>`;
-                btn.onclick = () => {
+                item.innerHTML = `<span class="flex items-center gap-2"><span>${type.icon}</span> <span>${type.name}</span></span> <span class="text-amber-300">💰${type.cost}</span>`;
+                item.onclick = () => {
                     engine.selectedType = type;
+                    dropdown.classList.add('hidden');
                     updateUI();
                 };
-                towerButtonsContainer.appendChild(btn);
+                dropdown.appendChild(item);
             });
         }
 
         waveBtn.onclick = () => {
+            dropdown.classList.add('hidden');
             if (engine.gameOver) {
                 engine.reset();
             } else {
