@@ -32,23 +32,23 @@
     <!-- Bottom Control Bar -->
     <div class="flex items-center gap-2 px-4 py-3 bg-gray-800/90 border-t border-gray-700 z-10 shadow-lg">
         <div id="tower-buttons" class="flex flex-1 gap-2"></div>
-        <button id="wave-btn" class="flex-1.25 px-4 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow">
+        <button id="wave-btn" class="px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer">
             START WAVE
         </button>
     </div>
 
     <script>
         const EnemyTypes = {
-            WORK: { key: "WORK", icon: "💼", maxHealth: 70, speed: 0.11, reward: 12 },
-            CLEANING: { key: "CLEANING", icon: "🧹", maxHealth: 150, speed: 0.065, reward: 20 },
-            TANTRUM: { key: "TANTRUM", icon: "😡", maxHealth: 45, speed: 0.17, reward: 15 },
-            BUREAUCRACY: { key: "BUREAUCRACY", icon: "📄", maxHealth: 180, speed: 0.055, reward: 25 }
+            MISSILE: { key: "MISSILE", icon: "🚀", maxHealth: 40, speed: 0.18, reward: 14 },
+            TANTRUM: { key: "TANTRUM", icon: "😡", maxHealth: 60, speed: 0.15, reward: 16 },
+            WORK: { key: "WORK", icon: "💼", maxHealth: 90, speed: 0.09, reward: 12 },
+            CLEANING: { key: "CLEANING", icon: "🧹", maxHealth: 160, speed: 0.06, reward: 22 }
         };
 
         const TowerTypes = {
-            COFFEE: { key: "COFFEE", icon: "☕", cost: 45, range: 0.19, damage: 12, cooldown: 0.42 },
-            PRODUCTIVITY: { key: "PRODUCTIVITY", icon: "📅", cost: 75, range: 0.29, damage: 27, cooldown: 0.82 },
-            CHILL: { key: "CHILL", icon: "🛋️", cost: 110, range: 0.22, damage: 55, cooldown: 1.45 }
+            COFFEE: { key: "COFFEE", icon: "☕", name: "Coffee", cost: 45, range: 0.19, damage: 12, cooldown: 0.42 },
+            MILKSHAKE: { key: "MILKSHAKE", icon: "🧋", name: "Milkshake", cost: 100, range: 0.22, damage: 50, cooldown: 1.4 },
+            PRODUCTIVITY: { key: "PRODUCTIVITY", icon: "📅", name: "Planner", cost: 75, range: 0.28, damage: 25, cooldown: 0.75 }
         };
 
         class GameEngine {
@@ -114,7 +114,7 @@
                 this.waveToSpawn = 5 + this.wave * 2;
                 this.spawnTimer = 0;
                 this.waveRunning = true;
-                this.message = `Wave ${this.wave}: life's little problems incoming!`;
+                this.message = `Wave ${this.wave}: life's challenges incoming!`;
             }
 
             placeOrUpgrade(point) {
@@ -137,7 +137,7 @@
                         this.money -= upgradeCost;
                         existing.level++;
                         this.floatingTexts.push({ id: this.nextId++, position: existing.position, text: "UPGRADED!", age: 0 });
-                        this.message = `${existing.type.key} upgraded to level ${existing.level}`;
+                        this.message = `${existing.type.name} upgraded to level ${existing.level}`;
                     } else if (existing.level >= 5) {
                         this.message = "That tower is maxed";
                     } else {
@@ -161,7 +161,7 @@
 
                 const cfg = this.selectedType;
                 if (this.money < cfg.cost) {
-                    this.message = `Need ${cfg.cost} coins for ${cfg.icon}`;
+                    this.message = `Need ${cfg.cost} coins for ${cfg.name}`;
                     return;
                 }
 
@@ -175,7 +175,7 @@
                     attackFlash: 0
                 });
                 this.selectedTowerId = this.towers[this.towers.length - 1].id;
-                this.message = `${cfg.icon} tower placed`;
+                this.message = `${cfg.icon} ${cfg.name} tower placed`;
             }
 
             update(dt) {
@@ -199,9 +199,9 @@
                 if (this.waveToSpawn > 0 && this.spawnTimer <= 0) {
                     const roll = Math.random();
                     let type = EnemyTypes.WORK;
-                    if (this.wave >= 3 && roll < 0.18) type = EnemyTypes.BUREAUCRACY;
-                    else if (this.wave >= 2 && roll < 0.38) type = EnemyTypes.CLEANING;
-                    else if (roll < 0.58) type = EnemyTypes.TANTRUM;
+                    if (this.wave >= 2 && roll < 0.25) type = EnemyTypes.MISSILE;
+                    else if (this.wave >= 2 && roll < 0.50) type = EnemyTypes.TANTRUM;
+                    else if (this.wave >= 3 && roll < 0.70) type = EnemyTypes.CLEANING;
 
                     this.enemies.push({
                         id: this.nextId++,
@@ -223,8 +223,8 @@
                     let burst = 1;
                     if (cfg.key === "TANTRUM") {
                         enemy.burstTimer -= dt;
-                        if (enemy.burstTimer <= 0) enemy.burstTimer = 1.6;
-                        burst = enemy.burstTimer < 0.35 ? 1.75 : 0.85;
+                        if (enemy.burstTimer <= 0) enemy.burstTimer = 1.5;
+                        burst = enemy.burstTimer < 0.4 ? 1.8 : 0.8;
                     }
                     enemy.pathProgress += cfg.speed * burst * dt;
                     enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
@@ -278,7 +278,7 @@
                             targetId: bestEnemy.id,
                             progress: 0,
                             damage: effDamage,
-                            area: tCfg.key === "CHILL" ? 0.075 : 0
+                            area: tCfg.key === "MILKSHAKE" ? 0.085 : 0
                         });
                     }
                 }
@@ -384,23 +384,23 @@
 
             if (engine.gameOver) {
                 waveBtn.textContent = "RESTART";
-                waveBtn.className = "flex-1.25 px-4 py-2.5 rounded-lg font-bold text-sm bg-red-600 hover:bg-red-500 transition shadow";
+                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-red-600 hover:bg-red-500 transition shadow cursor-pointer";
             } else if (engine.waveRunning) {
                 waveBtn.textContent = "WAVE RUNNING";
-                waveBtn.className = "flex-1.25 px-4 py-2.5 rounded-lg font-bold text-sm bg-green-700 opacity-80 cursor-not-allowed transition shadow";
+                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-green-700 opacity-80 cursor-not-allowed transition shadow";
             } else {
                 waveBtn.textContent = "START WAVE";
-                waveBtn.className = "flex-1.25 px-4 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow";
+                waveBtn.className = "px-5 py-2.5 rounded-lg font-bold text-sm bg-green-600 hover:bg-green-500 transition shadow cursor-pointer";
             }
 
             towerButtonsContainer.innerHTML = "";
             Object.values(TowerTypes).forEach((type) => {
                 const isSelected = engine.selectedType.key === type.key;
                 const btn = document.createElement('button');
-                btn.className = `flex-1 py-2 px-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1 transition ${
+                btn.className = `flex-1 py-2 px-2 rounded-lg font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition cursor-pointer ${
                     isSelected ? 'bg-blue-600 text-white shadow-lg ring-2 ring-blue-400' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
                 }`;
-                btn.innerHTML = `<span>${type.icon}</span> <span>${type.cost}</span>`;
+                btn.innerHTML = `<span>${type.icon}</span> <span>${type.name} (${type.cost})</span>`;
                 btn.onclick = () => {
                     engine.selectedType = type;
                     updateUI();
